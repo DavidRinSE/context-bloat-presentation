@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>When Is It Bloat? Managing Agent Context</title>
+    <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=clash-display@700&f[]=satoshi@400,500,700&display=swap">
+    <style>
+        /* ===========================================
+           CSS CUSTOM PROPERTIES (THEME)
+           Easy to modify: change these to change the whole look
+           =========================================== */
+        :root {
+            /* Colors */
+            --bg-primary: #0f0f14;
+            --bg-secondary: #1a1a24;
+            --bg-card: #23232f;
+            --accent: #ff4b6e;
+            --accent-secondary: #ff7b98;
+            --accent-glow: rgba(255, 75, 110, 0.4);
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0b8;
+            --text-muted: #6e6e86;
+            --border: rgba(255, 75, 110, 0.2);
+
+            /* Typography - MUST use clamp() for responsive scaling */
+            --font-display: 'Clash Display', sans-serif;
+            --font-body: 'Satoshi', sans-serif;
+            --title-size: clamp(2rem, 5vw, 4rem);
+            --h2-size: clamp(1.5rem, 3.5vw, 2.5rem);
+            --h3-size: clamp(1.25rem, 2.5vw, 1.75rem);
+            --body-size: clamp(0.875rem, 1.5vw, 1.125rem);
+            --small-size: clamp(0.75rem, 1vw, 0.875rem);
+
+            /* Spacing - MUST use clamp() for responsive scaling */
+            --slide-padding: clamp(1.5rem, 4vw, 4rem);
+            --content-gap: clamp(1rem, 2vw, 2rem);
+            --element-gap: clamp(0.5rem, 1vw, 1rem);
+
+            /* Animation */
+            --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+            --duration-normal: 0.6s;
+        }
+
+        /* ===========================================
+           BASE STYLES
+           =========================================== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+            scroll-snap-type: y mandatory;
+            height: 100%;
+            overflow-x: hidden;
+        }
+
+        body {
+            font-family: var(--font-body);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            overflow-x: hidden;
+            height: 100%;
+            line-height: 1.6;
+        }
+
+        /* ===========================================
+           SLIDE CONTAINER
+           CRITICAL: Each slide MUST fit exactly in viewport
+           =========================================== */
+        .slide {
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            padding: var(--slide-padding);
+            scroll-snap-align: start;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .slide-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            max-height: 100%;
+            overflow: hidden;
+        }
+
+        /* ===========================================
+           TYPOGRAPHY
+           =========================================== */
+        h1 {
+            font-family: var(--font-display);
+            font-size: var(--title-size);
+            font-weight: 700;
+            line-height: 1.1;
+            margin-bottom: var(--element-gap);
+        }
+
+        h2 {
+            font-family: var(--font-display);
+            font-size: var(--h2-size);
+            font-weight: 700;
+            line-height: 1.2;
+            margin-bottom: var(--element-gap);
+        }
+
+        h3 {
+            font-size: var(--h3-size);
+            font-weight: 700;
+            line-height: 1.3;
+            margin-bottom: var(--element-gap);
+        }
+
+        p {
+            font-size: var(--body-size);
+            color: var(--text-secondary);
+            max-width: 800px;
+        }
+
+        .subtitle {
+            font-size: var(--h3-size);
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        /* ===========================================
+           SLIDE LAYOUTS
+           =========================================== */
+
+        /* Title slide */
+        .title-slide {
+            background: radial-gradient(ellipse at 30% 50%,
+                        rgba(255, 75, 110, 0.15) 0%,
+                        transparent 60%),
+                        var(--bg-primary);
+        }
+
+        .title-slide h1 {
+            background: linear-gradient(135deg, #ffffff 0%, var(--accent-secondary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            max-width: 900px;
+        }
+
+        /* Section title slide */
+        .section-slide {
+            background: var(--bg-secondary);
+        }
+
+        .section-slide h2 {
+            color: var(--accent);
+            font-size: clamp(2rem, 4vw, 3rem);
+        }
+
+        .section-number {
+            font-size: var(--small-size);
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: var(--element-gap);
+        }
+
+        /* Content slide with card */
+        .card-slide .card {
+            background: var(--bg-card);
+            border: 2px solid var(--border);
+            border-radius: 24px;
+            padding: clamp(1.5rem, 3vw, 2.5rem);
+            margin-top: var(--content-gap);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3),
+                        0 0 80px var(--accent-glow);
+        }
+
+        /* List styles */
+        ul {
+            list-style: none;
+            margin-top: var(--content-gap);
+        }
+
+        li {
+            font-size: var(--body-size);
+            color: var(--text-secondary);
+            margin-bottom: var(--element-gap);
+            padding-left: 1.5rem;
+            position: relative;
+        }
+
+        li::before {
+            content: '→';
+            position: absolute;
+            left: 0;
+            color: var(--accent);
+            font-weight: 700;
+        }
+
+        li strong {
+            color: var(--text-primary);
+            font-weight: 700;
+        }
+
+        /* Table styles */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: var(--content-gap);
+            font-size: var(--body-size);
+        }
+
+        th, td {
+            padding: clamp(0.5rem, 1vw, 0.75rem);
+            text-align: left;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        th {
+            color: var(--accent);
+            font-weight: 700;
+            text-transform: uppercase;
+            font-size: var(--small-size);
+            letter-spacing: 0.05em;
+        }
+
+        td {
+            color: var(--text-secondary);
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        /* Code/Pre styles */
+        pre {
+            background: var(--bg-secondary);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: clamp(1rem, 2vw, 1.5rem);
+            margin-top: var(--content-gap);
+            overflow-x: auto;
+            font-size: var(--small-size);
+            line-height: 1.6;
+        }
+
+        code {
+            font-family: 'Space Mono', monospace;
+            color: var(--text-primary);
+        }
+
+        /* Emphasis boxes */
+        .emphasis-box {
+            background: rgba(255, 75, 110, 0.1);
+            border-left: 4px solid var(--accent);
+            padding: clamp(1rem, 2vw, 1.5rem);
+            margin-top: var(--content-gap);
+            border-radius: 8px;
+        }
+
+        .emphasis-box p {
+            color: var(--text-primary);
+            font-weight: 500;
+            font-size: var(--h3-size);
+        }
+
+        /* Quote styles */
+        blockquote {
+            font-size: var(--h3-size);
+            color: var(--text-primary);
+            font-weight: 500;
+            font-style: italic;
+            border-left: 4px solid var(--accent);
+            padding-left: clamp(1rem, 2vw, 2rem);
+            margin-top: var(--content-gap);
+        }
+
+        /* Link styles */
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            transition: color 0.3s ease;
+        }
+
+        a:hover {
+            color: var(--accent-secondary);
+            text-decoration: underline;
+        }
+
+        /* Sticky note visualization */
+        .sticky-notes {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: clamp(0.5rem, 1vw, 1rem);
+            margin-top: var(--content-gap);
+            max-width: 100%;
+        }
+
+        .sticky-note {
+            background: var(--bg-card);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: clamp(0.5rem, 1vw, 1rem);
+            font-size: var(--small-size);
+            color: var(--text-secondary);
+            text-align: center;
+        }
+
+        .sticky-note.highlight {
+            background: var(--accent);
+            color: white;
+            font-weight: 700;
+            border-color: var(--accent);
+            box-shadow: 0 4px 20px var(--accent-glow);
+        }
+
+        /* ASCII art / diagram */
+        .ascii-art {
+            font-family: 'Space Mono', monospace;
+            font-size: clamp(0.5rem, 1vw, 0.75rem);
+            color: var(--text-secondary);
+            line-height: 1.2;
+            white-space: pre;
+            margin-top: var(--content-gap);
+            overflow-x: auto;
+        }
+
+        /* ===========================================
+           ANIMATIONS
+           =========================================== */
+        .reveal {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity var(--duration-normal) var(--ease-out-expo),
+                        transform var(--duration-normal) var(--ease-out-expo);
+        }
+
+        .slide.visible .reveal {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .reveal:nth-child(1) { transition-delay: 0.1s; }
+        .reveal:nth-child(2) { transition-delay: 0.2s; }
+        .reveal:nth-child(3) { transition-delay: 0.3s; }
+        .reveal:nth-child(4) { transition-delay: 0.4s; }
+        .reveal:nth-child(5) { transition-delay: 0.5s; }
+
+        /* ===========================================
+           PROGRESS BAR
+           =========================================== */
+        .progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.1);
+            z-index: 1000;
+        }
+
+        .progress-bar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            width: var(--progress, 0%);
+            background: linear-gradient(90deg, var(--accent) 0%, var(--accent-secondary) 100%);
+            transition: width 0.3s ease;
+            box-shadow: 0 0 10px var(--accent-glow);
+        }
+
+        /* ===========================================
+           NAVIGATION DOTS
+           =========================================== */
+        .nav-dots {
+            position: fixed;
+            right: clamp(1rem, 3vw, 2rem);
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            z-index: 1000;
+        }
+
+        .nav-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            cursor: pointer;
+            transition: all 0.3s var(--ease-out-expo);
+        }
+
+        .nav-dot:hover {
+            background: rgba(255, 255, 255, 0.4);
+            transform: scale(1.2);
+        }
+
+        .nav-dot.active {
+            background: var(--accent);
+            box-shadow: 0 0 10px var(--accent-glow);
+            transform: scale(1.3);
+        }
+
+        /* ===========================================
+           RESPONSIVE BREAKPOINTS
+           =========================================== */
+        @media (max-height: 700px) {
+            :root {
+                --slide-padding: clamp(1rem, 3vw, 2rem);
+                --content-gap: clamp(0.75rem, 1.5vw, 1rem);
+                --title-size: clamp(1.75rem, 4.5vw, 2.5rem);
+                --h2-size: clamp(1.25rem, 3vw, 1.75rem);
+            }
+        }
+
+        @media (max-height: 600px) {
+            :root {
+                --slide-padding: clamp(0.75rem, 2.5vw, 1.5rem);
+                --content-gap: clamp(0.5rem, 1vw, 0.75rem);
+                --title-size: clamp(1.5rem, 4vw, 2rem);
+            }
+
+            .nav-dots, .keyboard-hint {
+                display: none;
+            }
+        }
+
+        @media (max-width: 768px) {
+            :root {
+                --title-size: clamp(1.75rem, 7vw, 3rem);
+            }
+
+            .nav-dots {
+                display: none;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.2s !important;
+            }
+
+            html {
+                scroll-behavior: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Progress bar -->
+    <div class="progress-bar"></div>
+
+    <!-- Navigation dots -->
+    <nav class="nav-dots"></nav>
+
+    <!-- TITLE SLIDE -->
+    <section class="slide title-slide">
+        <div class="slide-content">
+            <h1 class="reveal">When Is It Bloat?<br>Managing Agent Context to Get the Best Results</h1>
+            <p class="subtitle reveal">A practical guide to keeping your coding agents focused and effective</p>
+            <p class="reveal" style="margin-top: var(--content-gap); font-size: var(--body-size); color: var(--text-secondary);">
+                <strong style="color: var(--text-primary);">David Richardson</strong><br>
+                Software Engineer @ E-gineering
+            </p>
+        </div>
+    </section>
+
+    <!-- PART 1: WHAT IS CONTEXT -->
+    <section class="slide section-slide">
+        <div class="slide-content">
+            <p class="section-number reveal">Part 1</p>
+            <h2 class="reveal">What Is Context, Really?</h2>
+        </div>
+    </section>
+
+    <!-- How LLM Context Works -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">How LLM Context Works</h2>
+            <div class="card reveal">
+                <pre>┌─────────────────────────────────────┐
+│  System Prompt                      │
+│  ↓                                  │
+│  User: "Write a function..."        │
+│  ↓                                  │
+│  Assistant: "Here's the code..."    │
+│  ↓                                  │
+│  User: "Now add validation..."      │
+│  ↓                                  │
+│  Assistant: "Updated..."            │
+│  ↓                                  │
+│  [Everything re-read every time]    │
+└─────────────────────────────────────┘</pre>
+            </div>
+            <p class="reveal" style="margin-top: var(--content-gap);">Every time you send a message, the model doesn't <em>remember</em> — it re-reads the entire conversation from scratch.</p>
+        </div>
+    </section>
+
+    <!-- Sticky Note Exercise: Clean -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">The Sticky Note Exercise</h2>
+            <div class="card reveal" style="text-align: center; padding: 4rem;">
+                <p style="font-size: var(--body-size); color: var(--text-secondary); font-weight: 500;">Meet with John 1pm AI</p>
+            </div>
+            <p class="reveal" style="margin-top: var(--content-gap);">If I asked you when the meeting is, how long does it take?</p>
+        </div>
+    </section>
+
+    <!-- Sticky Note Exercise: Cluttered -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">The Sticky Note Exercise</h2>
+            <div class="reveal" style="position: relative; height: 50vh; margin-top: var(--content-gap);">
+                <span style="position: absolute; top: 10%; left: 15%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-5deg);">Buy milk</span>
+                <span style="position: absolute; top: 5%; right: 20%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(8deg);">Call dentist</span>
+                <span style="position: absolute; top: 35%; left: 5%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(3deg);">Review PR #234</span>
+                <span style="position: absolute; top: 45%; right: 10%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-8deg);">Meet with John 11am AI</span>
+                <span style="position: absolute; bottom: 25%; left: 25%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(5deg);">Deploy to staging</span>
+                <span style="position: absolute; top: 20%; left: 45%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-3deg);">Update docs</span>
+                <span style="position: absolute; bottom: 10%; right: 30%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(7deg);">Fix bug #890</span>
+                <span style="position: absolute; top: 60%; left: 50%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-6deg);">Team lunch Friday</span>
+                <span style="position: absolute; bottom: 35%; left: 35%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(4deg);">Refactor auth</span>
+            </div>
+            <p class="reveal" style="margin-top: var(--content-gap);">Now find the meeting time. Harder, right? The time also changed — did you catch that?</p>
+        </div>
+    </section>
+
+    <!-- Sticky Note Exercise: Overwhelmed -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">The Sticky Note Exercise</h2>
+            <div class="reveal" style="position: relative; height: 55vh; margin-top: var(--content-gap); overflow: hidden;">
+                <span style="position: absolute; top: 8%; left: 12%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-12deg);">Buy milk</span>
+                <span style="position: absolute; top: 3%; right: 25%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(15deg);">Call dentist</span>
+                <span style="position: absolute; top: 42%; left: 8%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(6deg);">Review PR</span>
+                <span style="position: absolute; top: 25%; right: 15%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-18deg);">Deploy staging</span>
+                <span style="position: absolute; top: 15%; left: 35%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-8deg);">Update docs</span>
+                <span style="position: absolute; bottom: 28%; right: 8%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(11deg);">Fix bug #890</span>
+                <span style="position: absolute; top: 55%; left: 18%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-5deg);">Team lunch</span>
+                <span style="position: absolute; bottom: 15%; left: 45%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(9deg);">Refactor auth</span>
+                <span style="position: absolute; top: 38%; right: 35%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-14deg);">Write tests</span>
+                <span style="position: absolute; bottom: 40%; left: 28%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(7deg);">Code review</span>
+                <span style="position: absolute; top: 18%; right: 42%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-3deg);">Update deps</span>
+                <span style="position: absolute; bottom: 22%; right: 28%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(13deg);">Setup CI</span>
+                <span style="position: absolute; top: 62%; right: 18%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-9deg);">Plan sprint</span>
+                <span style="position: absolute; top: 48%; left: 18%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(4deg);">Meet with John 4pm AI</span>
+                <span style="position: absolute; bottom: 8%; left: 15%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-11deg);">Backup DB</span>
+                <span style="position: absolute; top: 28%; left: 55%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(16deg);">Security audit</span>
+                <span style="position: absolute; bottom: 35%; right: 45%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-7deg);">Install deps</span>
+                <span style="position: absolute; top: 72%; left: 62%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(8deg);">API review</span>
+                <span style="position: absolute; top: 5%; left: 65%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-15deg);">Test coverage</span>
+                <span style="position: absolute; bottom: 18%; right: 55%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(12deg);">Docker build</span>
+                <span style="position: absolute; top: 82%; left: 32%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-6deg);">Email client</span>
+                <span style="position: absolute; top: 12%; right: 8%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(10deg);">Push branch</span>
+                <span style="position: absolute; bottom: 48%; left: 8%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-13deg);">Merge PR</span>
+                <span style="position: absolute; top: 35%; left: 72%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(5deg);">Tag release</span>
+                <span style="position: absolute; bottom: 5%; right: 12%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-10deg);">Check logs</span>
+                <span style="position: absolute; top: 22%; left: 22%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(14deg);">Upgrade Node</span>
+                <span style="position: absolute; bottom: 32%; right: 22%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-9deg);">Call Sarah</span>
+                <span style="position: absolute; top: 68%; right: 32%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(7deg);">Onboard intern</span>
+                <span style="position: absolute; top: 45%; left: 58%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-16deg);">Schedule 1:1</span>
+                <span style="position: absolute; bottom: 42%; left: 52%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(11deg);">Order lunch</span>
+                <span style="position: absolute; top: 33%; right: 48%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-5deg);">Write blog</span>
+                <span style="position: absolute; bottom: 52%; right: 18%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(9deg);">Fix typo</span>
+                <span style="position: absolute; top: 58%; left: 38%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-14deg);">Run build</span>
+                <span style="position: absolute; top: 78%; right: 42%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(13deg);">Add logging</span>
+                <span style="position: absolute; bottom: 62%; left: 68%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-8deg);">Pay bills</span>
+                <span style="position: absolute; top: 11%; left: 48%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(6deg);">Book flight</span>
+                <span style="position: absolute; bottom: 25%; left: 62%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-12deg);">Clear cache</span>
+                <span style="position: absolute; top: 88%; left: 18%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(10deg);">Submit form</span>
+                <span style="position: absolute; top: 52%; right: 62%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-7deg);">Debug API</span>
+                <span style="position: absolute; bottom: 12%; right: 38%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(15deg);">Add tests</span>
+                <span style="position: absolute; top: 8%; right: 52%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-11deg);">Git rebase</span>
+                <span style="position: absolute; bottom: 58%; left: 22%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(8deg);">npm audit</span>
+                <span style="position: absolute; top: 65%; right: 8%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-15deg);">Slack Andy</span>
+                <span style="position: absolute; top: 29%; left: 8%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(12deg);">Calendar</span>
+                <span style="position: absolute; bottom: 72%; right: 68%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-6deg);">Env vars</span>
+                <span style="position: absolute; top: 42%; right: 12%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(16deg);">SSH keys</span>
+                <span style="position: absolute; bottom: 28%; left: 78%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-13deg);">Analytics</span>
+                <span style="position: absolute; top: 75%; left: 48%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(9deg);">Changelog</span>
+                <span style="position: absolute; top: 18%; right: 78%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-10deg);">Hotfix</span>
+                <span style="position: absolute; bottom: 38%; right: 58%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(14deg);">CSS bug</span>
+                <span style="position: absolute; top: 92%; right: 22%; font-size: var(--body-size); color: var(--text-secondary); transform: rotate(-8deg);">Migrate DB</span>
+            </div>
+            <p class="reveal" style="margin-top: var(--content-gap); font-weight: 700; color: var(--accent);">This is what we do to an LLM every time we stuff context with noise.</p>
+        </div>
+    </section>
+
+    <!-- Key Insight -->
+    <section class="slide">
+        <div class="slide-content">
+            <div class="emphasis-box reveal">
+                <p>A bigger context window doesn't solve context bloat — the same way a bigger desk doesn't organize your sticky notes.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pink Elephant -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal" style="text-align: center; font-size: clamp(2.5rem, 6vw, 5rem);">Don't think about pink elephants</h2>
+        </div>
+    </section>
+
+    <!-- Pink Elephant Reveal -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal" style="text-align: center; font-size: clamp(2rem, 5vw, 4rem); color: var(--accent);">What are you thinking about?</h2>
+            <p class="reveal" style="margin-top: var(--content-gap); text-align: center;">The model doesn't ignore context. It attends to everything.<br>Remember this — it's relevant later.</p>
+        </div>
+    </section>
+
+    <!-- Three Costs of Context -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">The Three Costs of Context</h2>
+            <div class="card reveal">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Cost</th>
+                            <th>What Happens</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Money</strong></td>
+                            <td>You pay per token — in AND out</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Latency</strong></td>
+                            <td>More tokens = slower responses</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Accuracy</strong></td>
+                            <td>Attention is finite — dilute it and quality drops</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="reveal" style="margin-top: var(--content-gap);">Most people know about the first two. The third is what this talk is really about.</p>
+        </div>
+    </section>
+
+    <!-- PART 2: CONTEXT BLOAT IN CODING AGENTS -->
+    <section class="slide section-slide">
+        <div class="slide-content">
+            <p class="section-number reveal">Part 2</p>
+            <h2 class="reveal">Context Bloat in Coding Agents</h2>
+        </div>
+    </section>
+
+    <!-- From Chat to Agent -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">From Chat to Agent</h2>
+            <ul class="reveal">
+                <li>In a chat, <strong>you control</strong> what goes in</li>
+                <li>With a coding agent, the agent <strong>generates context</strong> on your behalf</li>
+                <li>It reads files, runs commands, writes code</li>
+                <li>Every action pumps tokens into the window</li>
+            </ul>
+            <div class="emphasis-box reveal" style="margin-top: var(--content-gap);">
+                <p>An agent generates context faster than you can. That's why bloat hits agents harder than chat.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Signs of Context Bloat -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">The Signs of Context Bloat</h2>
+            <ul class="reveal">
+                <li><strong>The Lazy Edit</strong> — Model stops matching your coding style</li>
+                <li><strong>The Failure Loop</strong> — References line numbers from 10 turns ago</li>
+                <li><strong>Paranoid Reading</strong> — Re-reads files it just touched</li>
+                <li><strong>Verbosity Spike</strong> — "I have analyzed..." instead of "Done."</li>
+                <li><strong>Instruction Drift</strong> — You said "never remove logging." It removes logging.</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Lost in the Middle -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">"Lost in the Middle"</h2>
+            <div class="card reveal">
+                <pre class="ascii-art">Attention
+  High |  ##                              ##
+       |  ####                          ####
+       |  ######                      ######
+  Low  |  ##################################
+       +------------------------------------
+         Beginning    Middle         End
+              of context window</pre>
+            </div>
+            <p class="reveal" style="margin-top: var(--content-gap);">LLMs attend strongly to the beginning and end, but the middle is a dead zone.</p>
+            <ul class="reveal">
+                <li><strong>Beginning (high attention):</strong> System prompts, tools, MCP schemas</li>
+                <li><strong>Middle (low attention):</strong> CLAUDE.md, files grep'd, earlier work</li>
+                <li><strong>End (high attention):</strong> Latest task, most recent messages</li>
+            </ul>
+            <p class="reveal" style="margin-top: var(--content-gap); font-style: italic; color: var(--text-muted);">The file you added at turn 5 is in the danger zone.</p>
+        </div>
+    </section>
+
+    <!-- Agent Doom Loop -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">The Agent Doom Loop</h2>
+            <ul class="reveal">
+                <li><strong>Negative Signal</strong> — Test fails, stack trace dumps into context</li>
+                <li><strong>Compensatory Reasoning</strong> — Agent writes paragraphs explaining its plan</li>
+                <li><strong>Action Paralysis</strong> — Afraid to edit, defaults to reading files</li>
+                <li><strong>Collapse</strong> — Burns token budget without producing working code</li>
+            </ul>
+            <div class="emphasis-box reveal" style="margin-top: var(--content-gap);">
+                <p>Verbosity is a trailing indicator of failure.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- PART 3: MCP TOOLS -->
+    <section class="slide section-slide">
+        <div class="slide-content">
+            <p class="section-number reveal">Part 3</p>
+            <h2 class="reveal">The Hidden Bloat: MCP Tools</h2>
+        </div>
+    </section>
+
+    <!-- How MCP Works -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">How MCP Works</h2>
+            <div class="card reveal">
+                <pre>Claude Code (MCP Client)
+    |
+    |-- MCP Server A (GitHub)
+    |-- MCP Server B (Postgres)
+    |-- MCP Server C (Custom tools)</pre>
+            </div>
+            <p class="reveal" style="margin-top: var(--content-gap);">MCP lets you give your agent superpowers — connect to databases, APIs, whatever.<br>Great idea. But there's a cost.</p>
+        </div>
+    </section>
+
+    <!-- The Tool Tax -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">The Tool Tax</h2>
+            <div class="card reveal">
+                <table>
+                    <tbody>
+                        <tr>
+                            <td>Each tool</td>
+                            <td><strong>~200-500 tokens</strong> (name + description + JSON schema)</td>
+                        </tr>
+                        <tr>
+                            <td>10 MCP tools</td>
+                            <td><strong>~2,000-5,000 tokens</strong></td>
+                        </tr>
+                        <tr>
+                            <td>30 MCP tools</td>
+                            <td><strong>~10,000-25,000 tokens</strong></td>
+                        </tr>
+                        <tr>
+                            <td>80+ MCP tools</td>
+                            <td><strong>~40,000+ tokens</strong></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="emphasis-box reveal" style="margin-top: var(--content-gap);">
+                <p>Every tool you make available costs tokens whether or not it gets used. It's a tax on every interaction.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- MCP Impact -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">The Practical Impact</h2>
+            <div class="card reveal">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Scenario</th>
+                            <th>Overhead</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Built-in tools only</td>
+                            <td>~3-5K tokens</td>
+                        </tr>
+                        <tr>
+                            <td>+ 1 MCP server (5 tools)</td>
+                            <td>~5-8K tokens</td>
+                        </tr>
+                        <tr>
+                            <td>+ 5 MCP servers (30 tools)</td>
+                            <td>~15-25K tokens</td>
+                        </tr>
+                        <tr>
+                            <td>+ Aggressive setup (80+)</td>
+                            <td>~40K+ tokens</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="reveal" style="margin-top: var(--content-gap);">That 200K context window? You just gave away 20% before the conversation even started.</p>
+        </div>
+    </section>
+
+    <!-- MCP Mitigations -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">MCP Mitigations</h2>
+            <ul class="reveal">
+                <li>Only enable MCP servers you <strong>actively need</strong> for THIS task</li>
+                <li>Use project-scoped config (<code>.mcp.json</code>) not global config</li>
+                <li>If you author MCP tools: fewer tools, concise descriptions</li>
+                <li>Disconnect idle servers</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- PART 3.5: SKILLS -->
+    <section class="slide section-slide">
+        <div class="slide-content">
+            <p class="section-number reveal">Part 3.5</p>
+            <h2 class="reveal">Skills: Progressive Disclosure</h2>
+        </div>
+    </section>
+
+    <!-- Skills Solution -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">Skills = Load Late, Load Relevant</h2>
+            <div class="card reveal">
+                <table>
+                    <tbody>
+                        <tr>
+                            <td><strong>MCP</strong></td>
+                            <td>All tool schemas in context, every turn</td>
+                            <td style="color: var(--accent);">→ always paying the tax</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Skills</strong></td>
+                            <td>Short description in context, every turn</td>
+                            <td style="color: #00ff88;">→ full instructions load only on use</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="emphasis-box reveal" style="margin-top: var(--content-gap);">
+                <p>With MCP, you pay for capability whether you use it or not.<br>With Skills, you pay for capability when you use it.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Skills Funnel -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">The Funnel, Not the Bucket</h2>
+            <div class="card reveal">
+                <pre>MCP approach:                Skills approach:
+┌──────────────────┐          ┌──────────────────┐
+│ All tool schemas │          │ Short names only │
+│ All descriptions │          │                  │
+│ All JSON specs   │          │ Full instructions│
+│ Every turn       │          │ load on demand   │
+│ (10K-40K tokens) │          │ (~few hundred)   │
+└──────────────────┘          └──────────────────┘</pre>
+            </div>
+            <p class="reveal" style="margin-top: var(--content-gap); font-weight: 700; color: var(--accent);">Context is a funnel, not a bucket. Skills respect that.</p>
+        </div>
+    </section>
+
+    <!-- PART 4: CLAUDE.md CONTROVERSY -->
+    <section class="slide section-slide">
+        <div class="slide-content">
+            <p class="section-number reveal">Part 4</p>
+            <h2 class="reveal">Is your CLAUDE.md bloat?</h2>
+        </div>
+    </section>
+
+    <!-- Research Findings -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">The Research Findings</h2>
+            <ul class="reveal">
+                <li><strong>~3-4% WORSE</strong> performance with comprehensive context files</li>
+                <li><strong>Costs increased by over 20%</strong></li>
+                <li><strong>Tasks took longer</strong> (example: 1:11 without file vs 1:29 with file)</li>
+            </ul>
+            <div class="emphasis-box reveal" style="margin-top: var(--content-gap);">
+                <p>Verbose CLAUDE.md = More context, Worse results, Higher cost, Slower.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Why It Hurts -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">Bad CLAUDE.md Failure Modes</h2>
+            <ul class="reveal">
+                <li><strong>The Pink Elephant Effect</strong> — "Don't use TRPC" → now TRPC is in context</li>
+                <li><strong>Over-Reasoning</strong> — 30-second task becomes 2-minute deliberation</li>
+                <li><strong>Redundancy Tax</strong> — Telling the model what it can figure out from code</li>
+                <li><strong>Stale Data Trap</strong> — Outdated map is worse than no map</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- What To Do Instead -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">What To Do Instead</h2>
+            <p class="reveal" style="font-size: var(--h3-size); color: var(--accent); font-weight: 700; margin-bottom: var(--content-gap);">The shift: proactive context dumping → reactive constraint setting</p>
+            <ul class="reveal">
+                <li><strong>Let the code speak</strong> — Well-structured code IS your context file</li>
+                <li><strong>Use CLAUDE.md as a patch</strong> — Only add rules after repeated mistakes</li>
+                <li><strong>Fix the code, not the context</strong> — Simplify confusing abstractions</li>
+                <li><strong>The "Trap" technique</strong> — Alert developer when confused, find code smells</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- PART 5: PRACTICAL TECHNIQUES -->
+    <section class="slide section-slide">
+        <div class="slide-content">
+            <p class="section-number reveal">Part 5</p>
+            <h2 class="reveal">Practical Techniques: Measuring + Controlling Context</h2>
+        </div>
+    </section>
+
+    <!-- Measure First -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">Measure First: You Can't Manage What You Can't See</h2>
+            <p class="reveal" style="font-size: var(--h3-size); color: var(--text-secondary); margin-top: var(--content-gap);">Most people treat context bloat like vibes.</p>
+            <p class="reveal" style="font-size: var(--h3-size); color: var(--accent); font-weight: 700;">In Claude Code, you can actually <em>measure</em> it.</p>
+            <p class="reveal" style="margin-top: var(--content-gap);">Build a habit: check context before piling on more work.</p>
+        </div>
+    </section>
+
+    <!-- Technique 1: /context + /reset -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">Technique #1: <code>/context</code> + <code>/reset</code></h2>
+            <div class="card reveal">
+                <ul style="margin-top: 0;">
+                    <li><strong><code>/context</code></strong> — Snapshot of how full your context window is right now</li>
+                    <li><strong><code>/reset</code></strong> — Start fresh when the session is noisy or you're switching tasks</li>
+                </ul>
+                <img src="slash-context.png" alt="/context command output" style="width: 100%; max-width: 600px; margin-top: var(--content-gap); border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.1);">
+            </div>
+            <h3 class="reveal" style="margin-top: var(--content-gap);">The Rhythm:</h3>
+            <ul class="reveal">
+                <li>Do one meaningful step</li>
+                <li>Run <code>/context</code></li>
+                <li>Decide: continue… or <code>/reset</code> before quality drifts</li>
+            </ul>
+            <p class="reveal" style="margin-top: var(--content-gap); color: var(--accent); font-weight: 700;">If you're at ~70-80%, you're already in the zone where quality starts to drift.</p>
+        </div>
+    </section>
+
+    <!-- Technique 2: ccusage -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">Technique #2: <code>ccusage statusline</code></h2>
+            <p class="reveal" style="font-size: var(--h3-size); color: var(--text-secondary); margin-bottom: var(--content-gap);">Real-time view of context usage <em>while the agent is working</em></p>
+            <div class="card reveal">
+                <img src="ccusage-statusline.png" alt="ccusage statusline example" style="width: 100%; max-width: 700px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.1);">
+            </div>
+            <h3 class="reveal" style="margin-top: var(--content-gap);">What to Watch For:</h3>
+            <ul class="reveal">
+                <li><strong>Big jumps</strong> after running tests / verbose commands</li>
+                <li><strong>Steady creep</strong> from repeated re-reads</li>
+                <li><strong>Runaway spikes</strong> when tools dump lots of text</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Technique 3: Manual Compaction -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">Technique #3: Manual Compaction</h2>
+            <p class="reveal" style="font-size: var(--h3-size); color: var(--text-secondary);">Write Your Own "Clean Handoff"</p>
+            <p class="reveal" style="margin-top: var(--content-gap);">Sometimes you're ready to move on—but a <em>small piece</em> of the current context is still valuable.</p>
+            <p class="reveal">Convert a messy context window into a <strong>tight artifact</strong>:</p>
+            <ul class="reveal">
+                <li>Decisions made</li>
+                <li>Current state / what changed</li>
+                <li>Open questions</li>
+                <li>Next steps</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Manual Compaction: The Prompt -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">Manual Compaction: The Prompt</h2>
+            <div class="card reveal">
+                <p style="font-size: var(--small-size); color: var(--text-muted); margin-bottom: 1rem;">Copy this prompt:</p>
+                <blockquote style="font-size: var(--body-size); border-color: var(--accent); margin: 0;">
+                    "Before we switch tasks, write a <code>NOTES.md</code> summary: goal, what we changed (files + high-level), current status, remaining TODOs, and constraints/assumptions worth keeping. Keep it under ~200-300 tokens."
+                </blockquote>
+            </div>
+            <p class="reveal" style="margin-top: var(--content-gap);"><strong>Bonus: "Amnesia Claude" check</strong></p>
+            <p class="reveal" style="font-size: var(--body-size);">"Now reread NOTES.md and pretend you're a brand-new Claude with amnesia. What important context would you be missing?"</p>
+        </div>
+    </section>
+
+    <!-- A Simple Operating Model -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">A Simple Operating Model</h2>
+            <p class="reveal" style="font-size: var(--h3-size); color: var(--accent); font-weight: 700; margin-bottom: var(--content-gap);">When you see context climbing:</p>
+            <ul class="reveal">
+                <li>Finish the current thread (don't start a second task mid-stream)</li>
+                <li>Stop generating noise (avoid verbose commands "just to see")</li>
+                <li>Choose a reset strategy:</li>
+            </ul>
+            <div class="card reveal" style="margin-top: var(--content-gap);">
+                <ul style="margin-top: 0;">
+                    <li>Switching tasks / things feel confused: <code>/reset</code></li>
+                    <li>Need continuity later: manual compaction → NOTES.md → "Amnesia Claude" → <code>/reset</code></li>
+                </ul>
+            </div>
+            <div class="emphasis-box reveal" style="margin-top: var(--content-gap);">
+                <p>Don't wait for the token limit. Treat context like a runway—divert early.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Closing: Every Token Must Earn Its Place -->
+    <section class="slide title-slide">
+        <div class="slide-content">
+            <h1 class="reveal" style="text-align: center;">Every Token Must Earn Its Place</h1>
+        </div>
+    </section>
+
+    <!-- References -->
+    <section class="slide">
+        <div class="slide-content">
+            <h2 class="reveal">Key References</h2>
+            <div class="card reveal" style="margin-top: var(--content-gap);">
+                <ul style="margin-top: 0; list-style: none; padding-left: 0;">
+                    <li style="padding-left: 0; margin-bottom: var(--element-gap);">
+                        <strong style="color: var(--text-primary);">"Lost in the Middle: How Language Models Use Long Contexts"</strong><br>
+                        <a href="https://arxiv.org/abs/2307.03172" style="color: var(--accent); text-decoration: none; font-size: var(--small-size);">arxiv.org/abs/2307.03172</a>
+                    </li>
+                    <li style="padding-left: 0; margin-bottom: var(--element-gap);">
+                        <strong style="color: var(--text-primary);">SWE-bench Agent Failure Analysis</strong><br>
+                        <span style="font-size: var(--small-size); color: var(--text-secondary);">"An Empirical Study on Failures in Automated Issue Solving"</span><br>
+                        <a href="https://arxiv.org/html/2509.13941v1" style="color: var(--accent); text-decoration: none; font-size: var(--small-size);">arxiv.org/html/2509.13941v1</a>
+                    </li>
+                    <li style="padding-left: 0; margin-bottom: var(--element-gap);">
+                        <strong style="color: var(--text-primary);">Evaluating AGENTS.md</strong><br>
+                        <span style="font-size: var(--small-size); color: var(--text-secondary);">"Are Repository-Level Context Files Helpful for Coding Agents?"</span><br>
+                        <a href="https://arxiv.org/abs/2602.11988" style="color: var(--accent); text-decoration: none; font-size: var(--small-size);">arxiv.org/abs/2602.11988</a>
+                    </li>
+                    <li style="padding-left: 0; margin-bottom: 0;">
+                        <strong style="color: var(--text-primary);">"Delete Your CLAUDE.md"</strong><br>
+                        <span style="font-size: var(--small-size); color: var(--text-secondary);">Theo Browne commentary on AGENTS.md paper</span><br>
+                        <a href="https://www.youtube.com/watch?v=GcNu6wrLTJc" style="color: var(--accent); text-decoration: none; font-size: var(--small-size);">youtube.com/watch?v=GcNu6wrLTJc</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        /* ===========================================
+           SLIDE PRESENTATION CONTROLLER
+           Handles navigation, animations, and interactions
+           =========================================== */
+
+        class SlidePresentation {
+            constructor() {
+                this.slides = document.querySelectorAll('.slide');
+                this.currentSlide = 0;
+                this.progressBar = document.querySelector('.progress-bar');
+                this.navDotsContainer = document.querySelector('.nav-dots');
+
+                this.init();
+            }
+
+            init() {
+                // Create navigation dots
+                this.createNavDots();
+
+                // Set up event listeners
+                this.setupKeyboardNav();
+                this.setupWheelNav();
+                this.setupTouchNav();
+                this.setupIntersectionObserver();
+
+                // Initialize first slide
+                this.updateProgress();
+                this.markSlideVisible(0);
+            }
+
+            createNavDots() {
+                this.slides.forEach((slide, index) => {
+                    const dot = document.createElement('div');
+                    dot.className = 'nav-dot';
+                    if (index === 0) dot.classList.add('active');
+                    dot.addEventListener('click', () => this.goToSlide(index));
+                    this.navDotsContainer.appendChild(dot);
+                });
+            }
+
+            setupKeyboardNav() {
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'ArrowRight' || e.key === ' ') {
+                        e.preventDefault();
+                        this.nextSlide();
+                    } else if (e.key === 'ArrowLeft') {
+                        e.preventDefault();
+                        this.prevSlide();
+                    } else if (e.key === 'Home') {
+                        e.preventDefault();
+                        this.goToSlide(0);
+                    } else if (e.key === 'End') {
+                        e.preventDefault();
+                        this.goToSlide(this.slides.length - 1);
+                    }
+                });
+            }
+
+            setupWheelNav() {
+                let wheelTimeout;
+                document.addEventListener('wheel', (e) => {
+                    clearTimeout(wheelTimeout);
+                    wheelTimeout = setTimeout(() => {
+                        if (e.deltaY > 0) {
+                            this.nextSlide();
+                        } else if (e.deltaY < 0) {
+                            this.prevSlide();
+                        }
+                    }, 50);
+                }, { passive: true });
+            }
+
+            setupTouchNav() {
+                let touchStartY = 0;
+                let touchEndY = 0;
+
+                document.addEventListener('touchstart', (e) => {
+                    touchStartY = e.changedTouches[0].screenY;
+                }, { passive: true });
+
+                document.addEventListener('touchend', (e) => {
+                    touchEndY = e.changedTouches[0].screenY;
+                    this.handleSwipe();
+                }, { passive: true });
+
+                const handleSwipe = () => {
+                    const swipeDistance = touchStartY - touchEndY;
+                    if (Math.abs(swipeDistance) > 50) {
+                        if (swipeDistance > 0) {
+                            this.nextSlide();
+                        } else {
+                            this.prevSlide();
+                        }
+                    }
+                };
+
+                this.handleSwipe = handleSwipe;
+            }
+
+            setupIntersectionObserver() {
+                const options = {
+                    threshold: 0.5
+                };
+
+                const observer = new IntersectionObserver((entries) => {
+                    entries.forEach(entry => {
+                        if (entry.isIntersecting) {
+                            const slideIndex = Array.from(this.slides).indexOf(entry.target);
+                            this.currentSlide = slideIndex;
+                            this.markSlideVisible(slideIndex);
+                            this.updateProgress();
+                            this.updateNavDots();
+                        }
+                    });
+                }, options);
+
+                this.slides.forEach(slide => observer.observe(slide));
+            }
+
+            markSlideVisible(index) {
+                this.slides.forEach((slide, i) => {
+                    if (i === index) {
+                        slide.classList.add('visible');
+                    } else {
+                        slide.classList.remove('visible');
+                    }
+                });
+            }
+
+            nextSlide() {
+                if (this.currentSlide < this.slides.length - 1) {
+                    this.goToSlide(this.currentSlide + 1);
+                }
+            }
+
+            prevSlide() {
+                if (this.currentSlide > 0) {
+                    this.goToSlide(this.currentSlide - 1);
+                }
+            }
+
+            goToSlide(index) {
+                this.slides[index].scrollIntoView({ behavior: 'smooth' });
+            }
+
+            updateProgress() {
+                const progress = ((this.currentSlide) / (this.slides.length - 1)) * 100;
+                this.progressBar.style.setProperty('--progress', `${progress}%`);
+            }
+
+            updateNavDots() {
+                const dots = this.navDotsContainer.querySelectorAll('.nav-dot');
+                dots.forEach((dot, index) => {
+                    if (index === this.currentSlide) {
+                        dot.classList.add('active');
+                    } else {
+                        dot.classList.remove('active');
+                    }
+                });
+            }
+        }
+
+        // Initialize presentation
+        new SlidePresentation();
+    </script>
+</body>
+</html>
